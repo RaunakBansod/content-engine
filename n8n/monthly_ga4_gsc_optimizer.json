@@ -1,0 +1,296 @@
+{
+  "name": "Content Engine - Weekly GA4/GSC Sync & Monthly AI Optimization",
+  "nodes": [
+    {
+      "id": "weekly-trigger",
+      "name": "Weekly Metrics Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        120
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ga4-weekly",
+      "name": "Fetch GA4 Weekly Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://analyticsdata.googleapis.com/v1beta/properties/{{$env.GA4_PROPERTY_ID}}:runReport",
+        "sendBody": true,
+        "jsonBody": "{\"dateRanges\":[{\"startDate\":\"7daysAgo\",\"endDate\":\"today\"}],\"dimensions\":[{\"name\":\"pagePath\"}],\"metrics\":[{\"name\":\"bounceRate\"},{\"name\":\"averageSessionDuration\"},{\"name\":\"screenPageViews\"}]}"
+      }
+    },
+    {
+      "id": "gsc-weekly",
+      "name": "Fetch GSC Weekly Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        360,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/webmasters/v3/sites/{{$env.GSC_SITE_URL}}/searchAnalytics/query",
+        "sendBody": true,
+        "jsonBody": "{\"startDate\":\"7daysAgo\",\"endDate\":\"today\",\"dimensions\":[\"page\",\"query\"],\"rowLimit\":100}"
+      }
+    },
+    {
+      "id": "merge-weekly",
+      "name": "Merge Weekly GA4 & GSC",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        620,
+        120
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "store-weekly",
+      "name": "Append Weekly Metrics to Webhook/DB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "{{$env.N8N_WEBHOOK_URL}}/weekly-snapshot",
+        "sendBody": true,
+        "jsonBody": "={{JSON.stringify($json)}}"
+      }
+    },
+    {
+      "id": "monthly-trigger",
+      "name": "Monthly Optimization Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        420
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ga4-monthly",
+      "name": "Fetch GA4 30-Day Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        340,
+        340
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://analyticsdata.googleapis.com/v1beta/properties/{{$env.GA4_PROPERTY_ID}}:runReport",
+        "sendBody": true,
+        "jsonBody": "{\"dateRanges\":[{\"startDate\":\"30daysAgo\",\"endDate\":\"today\"}],\"dimensions\":[{\"name\":\"pagePath\"}],\"metrics\":[{\"name\":\"bounceRate\"},{\"name\":\"averageSessionDuration\"},{\"name\":\"screenPageViews\"}]}"
+      }
+    },
+    {
+      "id": "gsc-monthly",
+      "name": "Fetch GSC 30-Day Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        340,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/webmasters/v3/sites/{{$env.GSC_SITE_URL}}/searchAnalytics/query",
+        "sendBody": true,
+        "jsonBody": "{\"startDate\":\"30daysAgo\",\"endDate\":\"today\",\"dimensions\":[\"page\",\"query\"],\"rowLimit\":250}"
+      }
+    },
+    {
+      "id": "merge-monthly",
+      "name": "Combine 30-Day GA4 & GSC",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        580,
+        420
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "llm-diagnose",
+      "name": "LLM Performance & AEO Diagnosis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendBody": true,
+        "jsonBody": "={\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"Analyze 30-day GA4 (bounce rate, avg time on page) and GSC (impressions, clicks, CTR, position) reports for eBook, Case Study, and Blog pages. Diagnose why each page is performing as it is and give prioritized SEO + AEO refresh actions.\"},{\"role\":\"user\",\"content\":JSON.stringify($input.all().map(i => i.json))}]}"
+      }
+    },
+    {
+      "id": "notify-team",
+      "name": "Send Monthly Optimization Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        420
+      ],
+      "parameters": {
+        "channel": "#content-growth",
+        "text": "Monthly Content Engine Optimization Report (GA4 + GSC + AEO):\n{{$json.choices[0].message.content}}"
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Metrics Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch GA4 Weekly Metrics",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch GSC Weekly Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch GA4 Weekly Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge Weekly GA4 & GSC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch GSC Weekly Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge Weekly GA4 & GSC",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Weekly GA4 & GSC": {
+      "main": [
+        [
+          {
+            "node": "Append Weekly Metrics to Webhook/DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monthly Optimization Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch GA4 30-Day Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch GSC 30-Day Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch GA4 30-Day Report": {
+      "main": [
+        [
+          {
+            "node": "Combine 30-Day GA4 & GSC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch GSC 30-Day Report": {
+      "main": [
+        [
+          {
+            "node": "Combine 30-Day GA4 & GSC",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine 30-Day GA4 & GSC": {
+      "main": [
+        [
+          {
+            "node": "LLM Performance & AEO Diagnosis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Performance & AEO Diagnosis": {
+      "main": [
+        [
+          {
+            "node": "Send Monthly Optimization Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

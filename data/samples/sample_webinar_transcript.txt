@@ -1,0 +1,4 @@
+[00:00:12] Host: Welcome to today's webinar on Automated Cloud Cost Optimization for Scaling Engineering Teams.
+[00:02:45] Speaker: Most teams treat FinOps as a quarterly spreadsheet audit, which means waste compounds for 90 days before anyone notices.
+[00:08:10] Speaker: When you pair automated right-sizing with real-time anomaly alerts, teams typically reclaim 25-35% of idle compute without touching application code.
+[00:14:30] Speaker: In our recent rollout with FinTrack Global, connecting 14 AWS accounts took under two weeks and immediately surfaced idle staging environments running 24/7.
